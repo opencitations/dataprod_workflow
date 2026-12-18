@@ -335,8 +335,10 @@ class Patch_OC_Align_OA(luigi.Task):
 
         # TODO: discussing zipping ocmetacsv output, probably to be moved to the main workflow
         base = Path(__file__).resolve().parent;
+        alignoa_dir = (base / oc_alignoa_patch_dir).resolve();
         csv_dir = (base / meta_base_output_dir / "ocmetacsv_output").resolve();
-        zip_path = (base / oc_alignoa_meta_tables_meta_dump_zip).resolve();
+        # oc_alignoa runs from alignoa_dir and resolves this relative path from there, so the zip is written to the same place
+        zip_path = (alignoa_dir / oc_alignoa_meta_tables_meta_dump_zip).resolve();
 
         csv_files = sorted(csv_dir.glob("*.csv"));
         if not csv_files:
@@ -350,7 +352,6 @@ class Patch_OC_Align_OA(luigi.Task):
         print(f"zipped {len(csv_files)} CSV files into {zip_path}");
 
         # run the patch - check if main is called correctly here
-        alignoa_dir = (Path(__file__).resolve().parent / oc_alignoa_patch_dir).resolve()
         config_path = (Path(__file__).resolve().parent / oc_alignoa_config_dir).resolve()
         cmd = ["poetry", "run", "python", "-m", "oc_alignoa.main", "-c", str(config_path)];
         run(cmd, cwd=alignoa_dir);

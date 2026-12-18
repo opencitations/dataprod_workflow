@@ -1,4 +1,4 @@
-# oc_workflow
+# dataprod_workflow
 
 A [Luigi](https://github.com/spotify/luigi) pipeline that builds the OpenCitations **Meta** and **Index** datasets from scratch, and a separate pipeline for patches that enrich the finished datasets.
 
@@ -62,7 +62,7 @@ Datacite provides their dump in form of a link sent by e-mail. This workflow aut
 
 ```
 opencitations/
-├── oc_workflow/        # this repository
+├── dataprod_workflow/  # this repository
 ├── oc_ds_converter/
 ├── oc_meta/
 ├── index/
@@ -75,7 +75,7 @@ To clone everything:
 
 ```
 mkdir opencitations && cd opencitations
-git clone https://github.com/krzywonos/oc_workflow.git
+git clone https://github.com/opencitations/dataprod_workflow.git
 git clone https://github.com/opencitations/oc_ds_converter.git
 git clone https://github.com/opencitations/oc_meta.git
 git clone https://github.com/opencitations/index.git
@@ -103,7 +103,7 @@ poetry install
 Some sources need credentials, read from a `tokens/` folder in the repository root. This folder holds secrets, so it must never be committed. Make sure it's listed in `.gitignore`.
 
 ```
-oc_workflow/
+dataprod_workflow/
 └── tokens/
     ├── crossref.txt
     └── email.txt
@@ -129,7 +129,7 @@ The DataCite dump isn't publicly downloadable. The workflow submits the request 
 
 ## Configuration
 
-The [config.yaml](https://github.com/krzywonos/oc_workflow/blob/main/config.yaml) file contains every configurable variable for both workflows and for the tools they call. Variables are grouped per tool and commented to explain what they control.
+The [config.yaml](https://github.com/opencitations/dataprod_workflow/blob/main/config.yaml) file contains every configurable variable for both workflows and for the tools they call. Variables are grouped per tool and commented to explain what they control.
 
 The called tools each expect their own config format. At runtime, the workflow generates these from `config.yaml`:
 
@@ -252,7 +252,7 @@ aws s3 sync s3://openalex/data/jsonl <target directory> --no-sign-request
 
 This needs the [AWS CLI](https://aws.amazon.com/cli/), but no AWS account. You can sync only the subfolders you need (`works` and `sources`).
 
-oc_alignoa runs from inside its own repository folder, so any relative paths you set for it in `config.yaml` are resolved from there. Use paths that lead back into this repository (e.g. `../../oc_workflow/dir/...`) or absolute paths.
+oc_alignoa runs from inside its own repository folder, so any relative paths you set for it in `config.yaml` are resolved from there. Use paths that lead back into this repository (e.g. `../../dataprod_workflow/dir/...`) or absolute paths.
 
 ---
 

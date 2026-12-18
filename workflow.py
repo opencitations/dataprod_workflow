@@ -168,7 +168,6 @@ def wait_for_port(
     Useful for waiting until a service inside Docker (e.g. Fuseki, Redis)
     is ready to accept connections.
     """
-    timeout = 60;
     deadline = time.time() + timeout;
     last_error = None;
     while time.time() < deadline:
@@ -464,16 +463,7 @@ def move_converted_files():
             shutil.move(str(file), str(target));
             next_index_index += 1;
 
-def run_oc_ds_converter(source: str):
-    now = datetime.now();
-    year = now.year;
-    month = now.month - 2;
-    if month <= 0:
-        month += 12;
-        year -= 1;
-    YYYY = str(year);
-    MM = f"{month:02d}";
-
+def run_oc_ds_converter(source: str, input_path: Path | None = None):
     # run redis in docker
     docker_rm(oc_ds_converter_redis_container);
     run(["docker", "run", "-d", "--name", oc_ds_converter_redis_container, "-p", f"{oc_ds_converter_redis_port}:6379", oc_ds_converter_redis_image]);
@@ -485,8 +475,10 @@ def run_oc_ds_converter(source: str):
     dir_downloaded_index_location = Path(__file__).resolve().parent / "dir" / "input" / "downloaded" / "doi_orcid_index";
 
     if source == "crossref":
-        # run ds converter on crossref
-        dir_downloaded_crossref_location = Path(__file__).resolve().parent / "dir" / "input" / "downloaded" / "crossref" / f"crossref-{YYYY}-{MM}.tar.gz";
+        # run ds converter on crossref, using the dump path chosen by PrepareCrossref
+        if input_path is None:
+            raise ValueError("run_oc_ds_converter('crossref') needs the path of the downloaded dump");
+        dir_downloaded_crossref_location = input_path;
         #cmd = ["python", "-m", "oc_ds_converter.run.crossref_process", "-cf", str(dir_downloaded_crossref_location), "-out", str(dir_converted_location), "-o", str(dir_downloaded_index_location), "--no-orcid-api", "-r"];
         cmd = ["uv", "run", "--project", str(oc_ds_converter_dir), "-m", "oc_ds_converter.run.crossref_process", "-cf", str(dir_downloaded_crossref_location),  "-out", str(dir_converted_location), "-o", str(dir_downloaded_index_location), "--no-orcid-api", "-r",]
 
@@ -573,7 +565,7 @@ class PrepareDoiOrcidIndex(luigi.Task):
 class PrepareOC_DS_Converter_Config(luigi.Task):
     param = luigi.PathParameter(default = "dir/input/downloaded/oc_ds_converter/success.txt");
 
-    def require(self):
+    def requires(self):
         return PrepareDoiOrcidIndex(param="dir/input/downloaded/doi_orcid_index/success.txt");
 
     def output(self):
@@ -656,14 +648,14 @@ class PrepareCrossref(luigi.Task):
         token_path = Path("tokens/crossref.txt");
         token = token_path.read_text(encoding="utf-8").strip();
         base_dir = Path(__file__).resolve().parent  # directory of this script;
-        output_path = base_dir / f"dir/input/downloaded/crossref-{YYYY}-{MM}.tar.gz";
+        output_path = base_dir / f"dir/input/downloaded/crossref/crossref-{YYYY}-{MM}.tar.gz";
         output_path.parent.mkdir(parents=True, exist_ok=True);
         url = crossref_download_uri.format(YYYY=YYYY, MM=MM);
 
         cmd = ["wget", f'--header={token}', "-O", str(output_path), url];
         run(cmd);
 
-        run_oc_ds_converter("crossref");
+        run_oc_ds_converter("crossref", output_path);
         
         # delete downloaded original files 
         dir_downloaded_crossref_location = Path(__file__).resolve().parent / "dir" / "input" / "downloaded" / "crossref";
@@ -685,9 +677,7 @@ class PrepareDatacite(luigi.Task):
         return luigi.LocalTarget(self.param);
 
     def run(self):
-        # downloading Datacite dump
-
-        datacite_generate_email_uri = "https://datafiles.datacite.org/datafiles/public-2025";
+        # downloading Datacite dump (datacite_generate_email_uri comes from config.yaml)
 
         email = "";
         password = "";
@@ -775,13 +765,20 @@ class PrepareDatacite(luigi.Task):
             print(f"Got download URI: {datacite_download_uri}");
 
             cmd = ["wget", "-O", str(output_path), datacite_download_uri];
-            result = run(cmd);
+            try:
+                run(cmd);
+            except subprocess.CalledProcessError:
+                print("Download failed (connection issue or expired token), retrying whole process...");
+                continue;
 
-            if result.returncode == 0 and output_path.exists() and output_path.stat().st_size > 0:
+            if output_path.exists() and output_path.stat().st_size > 0:
                 download_success = True;
                 break;
             else:
                 print("Download failed (connection issue or expired token), retrying whole process...");
+
+        if not download_success:
+            raise RuntimeError(f"Could not download the DataCite dump after {max_retries} attempts");
 
         tar_path = base_dir / "dir/input/downloaded/datacite/datacite.tar";
         extract_dir = tar_path.parent;
@@ -952,7 +949,7 @@ class Validation(luigi.Task):
         RENAME_MAP = {"citing": "citing_id", "cited": "cited_id"};
 
         for csv_file in CSV_DIR.glob("*.csv"):
-            df = pd.read_csv(csv_file);
+            df = pd.read_csv(csv_file, dtype=str, keep_default_na=False);
             keep = [c for c in COLUMNS_TO_KEEP if c in df.columns];
             if not keep:
                 continue;
@@ -973,7 +970,7 @@ class Validation(luigi.Task):
                 continue;
 
             # snapshot "before"
-            before = set(sorted(meta_val_dir.glob("out_validate_meta*.json")));
+            before = set(sorted(meta_val_dir.glob("out_validate_meta*.json*")));
 
             # run validator
             if validation_type == 0:
@@ -989,7 +986,7 @@ class Validation(luigi.Task):
             time.sleep(0.05);
 
             # detect the JSON that appeared
-            after = sorted(meta_val_dir.glob("out_validate_meta*.json"));
+            after = sorted(meta_val_dir.glob("out_validate_meta*.json*"));
             new_jsons = [p for p in after if p not in before];
             json_path = max(new_jsons, key=lambda p: p.stat().st_mtime) if new_jsons else None;
 
@@ -997,7 +994,12 @@ class Validation(luigi.Task):
             bad_rows = set();
             if json_path and json_path.exists():
                 try:
-                    doc = json.loads(json_path.read_text(encoding="utf-8"));
+                    text = json_path.read_text(encoding="utf-8");
+                    if json_path.suffix == ".jsonl":
+                        # oc_validator >= 1.0 writes one JSON object per line
+                        doc = [json.loads(line) for line in text.splitlines() if line.strip()];
+                    else:
+                        doc = json.loads(text);
                     if isinstance(doc, list):
                         for entry in doc:
                             pos = entry.get("position") or {};
@@ -1029,7 +1031,7 @@ class Validation(luigi.Task):
             if not (file.is_file() and file.suffix.lower() == ".csv"):
                 continue;
 
-            before = set(sorted(index_val_dir.glob("out_validate_cits*.json")));
+            before = set(sorted(index_val_dir.glob("out_validate_cits*.json*")));
 
             if validation_type == 0:
                 v = Validator(str(file), str(index_val_dir));
@@ -1043,7 +1045,7 @@ class Validation(luigi.Task):
 
             time.sleep(0.05);
 
-            after = sorted(index_val_dir.glob("out_validate_cits*.json"));
+            after = sorted(index_val_dir.glob("out_validate_cits*.json*"));
             new_jsons = [p for p in after if p not in before];
             json_path = max(new_jsons, key=lambda p: p.stat().st_mtime) if new_jsons else None;
 
@@ -1051,7 +1053,12 @@ class Validation(luigi.Task):
             bad_rows = set();
             if json_path and json_path.exists():
                 try:
-                    doc = json.loads(json_path.read_text(encoding="utf-8"));
+                    text = json_path.read_text(encoding="utf-8");
+                    if json_path.suffix == ".jsonl":
+                        # oc_validator >= 1.0 writes one JSON object per line
+                        doc = [json.loads(line) for line in text.splitlines() if line.strip()];
+                    else:
+                        doc = json.loads(text);
                     if isinstance(doc, list):
                         for entry in doc:
                             pos = entry.get("position") or {};
@@ -1099,7 +1106,7 @@ class Validation(luigi.Task):
             # META
             meta_out_dir.mkdir(parents=True, exist_ok=True);
             for csv_path, info in meta_map.items():
-                df = pd.read_csv(csv_path);
+                df = pd.read_csv(csv_path, dtype=str, keep_default_na=False);
                 if info["bad_rows"]:
                     df = df.drop(index=[r for r in info["bad_rows"] if 0 <= r < len(df)]);
                     print(f"Wrote META filtered CSV: {csv_path.name} (removed {len(info['bad_rows'])} lines)");
@@ -1110,7 +1117,7 @@ class Validation(luigi.Task):
             # INDEX
             index_out_dir.mkdir(parents=True, exist_ok=True);
             for csv_path, info in index_map.items():
-                df = pd.read_csv(csv_path);
+                df = pd.read_csv(csv_path, dtype=str, keep_default_na=False);
                 if info["bad_rows"]:
                     df = df.drop(index=[r for r in info["bad_rows"] if 0 <= r < len(df)]);
                     print(f"Wrote INDEX filtered CSV: {csv_path.name} (removed {len(info['bad_rows'])} lines)");
@@ -1125,7 +1132,7 @@ class Validation(luigi.Task):
             # META
             meta_out_dir.mkdir(parents=True, exist_ok=True);
             for csv_path, info in meta_map.items():
-                df = pd.read_csv(csv_path);
+                df = pd.read_csv(csv_path, dtype=str, keep_default_na=False);
                 if info["bad_rows"]:
                     errors.append(f"META {csv_path.name}: {len(info['bad_rows'])} bad rows")
                 else:
@@ -1135,7 +1142,7 @@ class Validation(luigi.Task):
             # INDEX
             index_out_dir.mkdir(parents=True, exist_ok=True);
             for csv_path, info in index_map.items():
-                df = pd.read_csv(csv_path);
+                df = pd.read_csv(csv_path, dtype=str, keep_default_na=False);
                 if info["bad_rows"]:
                     errors.append(f"INDEX {csv_path.name}: {len(info['bad_rows'])} bad rows");
                 else:
@@ -1322,11 +1329,11 @@ class OCMetaPreprocessing(luigi.Task):
         wait_for_port("localhost", meta_redis_port);
         print(f"Redis ready at redis://localhost:{meta_redis_port}");
 
-        input_dir = temp_dir + "/meta-validated";
+        # the input folder (dir/temp/meta-validated) is read by preprocess_input from input_csv_dir in meta_config.yaml
         output_dir = temp_dir + "/meta-preprocessed";
 
         # run meta_preprocess_input
-        cmd = ["uv", "run", "--project", str(oc_meta_dir), "-m", str(oc_meta_preprocessing_dir), str(meta_config_path), str(output_dir), "--redis-port", str(meta_redis_port), "--input-dir", str(input_dir)];
+        cmd = ["uv", "run", "--project", str(oc_meta_dir), "-m", str(oc_meta_preprocessing_dir), str(meta_config_path), str(output_dir), "--redis-port", str(meta_redis_port)];
         print ("cwd: " + os.getcwd())
         run(cmd);
         
@@ -1346,7 +1353,18 @@ class OCMetaProcessing(luigi.Task):
         return luigi.LocalTarget(self.param);
 
     def run(self):
+        # meta_process has to read the output of the preprocessing, not the validated files
+        yaml_rt = YAML(typ="rt");
+        yaml_rt.preserve_quotes = True;
+        config_path = Path(meta_config_path);
+        with config_path.open("r", encoding="utf-8") as f:
+            meta_cfg = yaml_rt.load(f);
+        meta_cfg["input_csv_dir"] = temp_dir + "/meta-preprocessed";
+        with config_path.open("w", encoding="utf-8") as f:
+            yaml_rt.dump(meta_cfg, f);
+
         # TODO: run one blazegraph for meta, second for prov
+        docker_rm(meta_redis_container);
         run(["docker", "run", "-d", "--name", meta_redis_container, "-p", f"{meta_redis_port}:6379", oc_ds_converter_redis_image]);
         wait_for_port("localhost", meta_redis_port);
         print(f"Redis ready at redis://localhost:{meta_redis_port}");
@@ -1389,7 +1407,7 @@ class OCMetaVerification(luigi.Task):
         try:
             cmd = ["uv", "run", "--project", str(oc_meta_dir), "-m", str(oc_meta_verification_dir), str(meta_config_path), "dir/temp/meta-verification/report.json"];
             run(cmd);
-        except:
+        except subprocess.CalledProcessError:
             pass; # ignore errors for now since the script is "overzealous" and generates an error for everything possible right now
 
         with self.output().open("w") as f:

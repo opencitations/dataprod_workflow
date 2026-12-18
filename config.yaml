@@ -266,11 +266,11 @@ index_dumpindex_workers: 1
 
 # INDEX - INFORMATION FOR CONFIG.INI
 # Location of the PMIDManager class inside the Index repository
-index_identifier_pmid: oc.index.identifier.pmid:PMIDManager
+index_identifier_pmid: oc_index.identifier.pmid:PMIDManager
 # Location of the DOIManager class inside the Index repository
-index_identifier_doi: oc.index.identifier.doi:DOIManager
+index_identifier_doi: oc_index.identifier.doi:DOIManager
 # Location of the OMIDManager class inside the Index repository
-index_identifier_omid: oc.index.identifier.omid:OMIDManager
+index_identifier_omid: oc_index.identifier.omid:OMIDManager
 
 # If set to 1 the logs will be printed in console, by default
 # they are only saved in index_logging_logdir
@@ -289,7 +289,7 @@ index_redis_port: 9669
 index_redis_batch_size: 10000
 
 # Relative (from Index) directory where the Index dump will be stored
-index_dump_output: ../oc_workflow/dir/output/index
+index_dump_output: ../dataprod_workflow/dir/output/index
 
 # ORCID API key to be used to query the ORCID API
 index_cnc_orcid: 
@@ -317,7 +317,7 @@ index_cnc_db_ra: 11
 # Prefix to use for creating the OCIs
 index_cnc_service_template_prefix: 
 # Parser to use for reading citation data. It should be a class extending
-# oc.index.parsing.base.CitationParser the format accepted is package:class
+# oc_index.parsing.base.CitationParser the format accepted is package:class
 index_cnc_service_template_parser: 
 # The URL of the source from where the citation data have been extracted
 index_cnc_service_template_source: 
@@ -337,9 +337,9 @@ index_cnc_service_template_identifier:
 # Prefix for INDEX
 index_index_prefix:
 # Location inside the Index repository of the parser to use for reading citation data for INDEX.
-index_index_parser: oc.index.parsing.index:INDEXParser
+index_index_parser: oc_index.parsing.index:INDEXParser
 # Location inside the Index repository of the validator to use for validating citation data for INDEX.
-index_index_validator: oc.index.validate.index:INDEXValidator
+index_index_validator: oc_index.validate.index:INDEXValidator
 # The URL of the source from where the citation data have been extracted for INDEX.
 index_index_source: https://api.crossref.org/snapshots/monthly/2022/10
 # The URL of the agent providing or processing the citation data for INDEX.
@@ -358,7 +358,7 @@ index_index_db: 12
 index_index_identifier: omid
 
 # Location inside the Index repository of the parser to use for reading citation data for OROCI.
-index_oroci_parser: oc.index.parsing.openaire:OpenaireParser
+index_oroci_parser: oc_index.parsing.openaire:OpenaireParser
 # Location inside the Index repository of the validator to use for validating citation data for OROCI.
 index_oroci_validator: 
 # The URL of the source from where the citation data have been extracted for OROCI.
@@ -369,7 +369,7 @@ index_oroci_ocdump:
 index_oroci_service: "OpenCitations Index: OROCI"
 
 # Location inside the Index repository of the parser to use for reading citation data for COCI.
-index_coci_parser: oc.index.parsing.crossref:CrossrefParser
+index_coci_parser: oc_index.parsing.crossref:CrossrefParser
 # The URL of the source from where the citation data have been extracted for COCI.
 index_coci_source: https://api.crossref.org/snapshots/monthly/2023/09/all.json.tar.gz
 # The URL of the published dump of COCI. 
@@ -383,7 +383,7 @@ index_coci_identifier: doi
 index_joci_source: https://api.japanlinkcenter.org/
 
 # Location inside the Index repository of the parser to use for reading citation data for POCI.
-index_poci_parser: oc.index.parsing.nih:NIHParser
+index_poci_parser: oc_index.parsing.nih:NIHParser
 # The URL of the source from where the citation data have been extracted for POCI.
 index_poci_source: https://doi.org/10.35092/yhjc.c.4586573
 # The URL of the published dump of POCI. 
@@ -394,7 +394,7 @@ index_poci_service: "OpenCitations Index: POCI"
 index_poci_identifier: pmid
 
 # Location inside the Index repository of the parser to use for reading citation data for CROCI.
-index_croci_parser: oc.index.parsing.crowdsourced:CrowdsourcedParser
+index_croci_parser: oc_index.parsing.crowdsourced:CrowdsourcedParser
 # The URL of the source from where the citation data have been extracted for CROCI.
 index_croci_source: https://doi.org/10.5281/zenodo.3832935
 # The URL of the published dump of CROCI. 
@@ -405,7 +405,7 @@ index_croci_service: "OpenCitations Index: CROCI"
 index_croci_identifier: doi
 
 # Location inside the Index repository of the parser to use for reading citation data for DOCI.
-index_doci_parser: oc.index.parsing.datacite:DataciteParser
+index_doci_parser: oc_index.parsing.datacite:DataciteParser
 # The URL of the source from where the citation data have been extracted for DOCI.
 index_doci_source: https://archive.org/details/datacite_dump_20211022
 # The URL of the published dump of DOCI. 
@@ -432,23 +432,23 @@ oc_alignoa_config_dir: dir/temp/oc_alignoa_config.yaml
 
 # relative directory (from the oc_alignoa script) where the OpenAlex dump is stored 
 # needs to be the same as the start of oc_alignoa_openalex_works_inp_dir and oc_alignoa_openalex_sources_inp_dir
-oc_alignoa_dump_dir: ../../oc_workflow/dir/temp/openalex_dump/data/jsonl
+oc_alignoa_dump_dir: ../../dataprod_workflow/dir/temp/openalex_dump/data/jsonl
 
 # relative location (from the oc_alignoa script) of the zip with Meta dump - default: ../../thisFolderName + meta_base_output_dir + /ocmetacsv_output/zipped + name of the zip file containing the Meta dump
-oc_alignoa_meta_tables_meta_dump_zip: "../oc_workflow/dir/output/meta/ocmetacsv_output/zipped/meta_dump.zip"
+oc_alignoa_meta_tables_meta_dump_zip: "../../dataprod_workflow/dir/output/meta/ocmetacsv_output/zipped/meta_dump.zip"
 # relative location (from the oc_alignoa script) where the output of oc_alignoa will be stored
-oc_alignoa_meta_tables_meta_ids_out: "../oc_workflow/dir/output/oc_alignoa"
+oc_alignoa_meta_tables_meta_ids_out: "../../dataprod_workflow/dir/output/oc_alignoa"
 # process all rows inside the Meta dump CSV files
 oc_alignoa_meta_tables_all_rows: True
 
 # relative location (from the oc_alignoa script) for works from the OpenAlex dump in JSONL format
-oc_alignoa_openalex_works_inp_dir: "../../oc_workflow/dir/temp/openalex_dump/data/jsonl/works"
+oc_alignoa_openalex_works_inp_dir: "../../dataprod_workflow/dir/temp/openalex_dump/data/jsonl/works"
 # location of the output of oc_alignoa on works
 oc_alignoa_openalex_works_out_dir: "openalex_tables/works"
 # entity type of OpenAlex works. should be left as "work"
 oc_alignoa_openalex_works_entity_type: "work"
 # relative location (from the oc_alignoa script) for sources from the OpenAlex dump in JSONL format
-oc_alignoa_openalex_sources_inp_dir: "../../oc_workflow/dir/temp/openalex_dump/data/jsonl/sources"
+oc_alignoa_openalex_sources_inp_dir: "../../dataprod_workflow/dir/temp/openalex_dump/data/jsonl/sources"
 # location of the output of oc_alignoa on sources
 oc_alignoa_openalex_sources_out_dir: "openalex_tables/sources"
 # entity type of OpenAlex sources. should be left as "source"
